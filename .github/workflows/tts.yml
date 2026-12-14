@@ -1,0 +1,35 @@
+name: Generate briefing MP3
+on:
+  push:
+    branches: [main]
+    paths: ["script.txt"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: tts
+  cancel-in-progress: false
+jobs:
+  tts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install edge-tts
+      - name: Text to speech
+        run: |
+          for i in 1 2 3; do
+            edge-tts --voice ko-KR-SunHiNeural --file script.txt --write-media briefing.mp3 && break
+            echo "retry $i"; sleep 5
+          done
+          test -s briefing.mp3
+          file briefing.mp3
+      - name: Commit MP3
+        run: |
+          git config user.name "briefing-bot"
+          git config user.email "briefing-bot@users.noreply.github.com"
+          git add briefing.mp3
+          git commit -m "Update briefing.mp3 $(date -u +%FT%TZ)" || echo "no change"
+          git push
